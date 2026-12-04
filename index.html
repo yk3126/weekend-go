@@ -307,8 +307,8 @@ try{Object.assign(S,JSON.parse(localStorage.getItem('trip5')||'{}'))}catch(e){}
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const today=new Date();today.setHours(0,0,0,0);
-const nextDow=w=>{const d=new Date(today);d.setDate(d.getDate()+((w-d.getDay()+7)%7||7));return d};
-if(!S.date||S.date<ymd(today))S.date=ymd(nextDow(6));
+const nextDow=w=>{const d=new Date(today);d.setDate(d.getDate()+(w-d.getDay()+7)%7);return d};
+if(!S.date||S.date<ymd(today))S.date=ymd([0,6].includes(today.getDay())?today:nextDow(6));
 if(!ORI[S.cty]){S.cty='台北市';S.dst='中正區'}if(!DN[S.dur])S.dur='d';if(S.dep&&!/^\d\d:\d\d$/.test(S.dep))S.dep='';if(typeof S.ck!=='object'||!S.ck)S.ck={};
 const save=()=>{try{localStorage.setItem('trip5',JSON.stringify(S))}catch(e){}};
 const hav=(a,b)=>{const r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2;return 12742*Math.asin(Math.sqrt(x))};
