@@ -1,0 +1,43 @@
+name: 更新天氣預報
+
+on:
+  schedule:
+    # 中央氣象署鄉鎮預報每天 05:30、11:30、17:30、23:30（台灣時間）發布，
+    # 這裡在發布後約 15 分鐘抓取。cron 用的是 UTC 時間（台灣時間 −8 小時）。
+    - cron: '45 21 * * *'   # 台灣 05:45
+    - cron: '45 3 * * *'    # 台灣 11:45
+    - cron: '45 9 * * *'    # 台灣 17:45
+    - cron: '45 15 * * *'   # 台灣 23:45
+  workflow_dispatch: {}     # 也可以在 Actions 頁面手動執行
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weather
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 抓取中央氣象署預報
+        env:
+          CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
+        run: node scripts/fetch-weather.mjs
+      - name: 有變動才存檔
+        run: |
+          git config user.name "weather-bot"
+          git config user.email "weather-bot@users.noreply.github.com"
+          git add data/weather.json
+          if git diff --cached --quiet; then
+            echo "預報沒有變動"
+          else
+            git commit -m "更新天氣預報"
+            git push
+          fi
