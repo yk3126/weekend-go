@@ -180,6 +180,7 @@ select{width:100%;min-height:44px;border-radius:14px;border:2px solid var(--line
 <style>
 .sec{padding:clamp(24px,4vw,44px) 0 0}
 .sec>.wrap>p{margin:6px 0 0}
+.sec h2{scroll-margin-top:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:22px;margin-top:16px;align-items:start}
 .tk{position:relative;background:var(--card);border:2px solid var(--line);border-radius:24px;overflow:hidden;transition:transform .2s,box-shadow .2s}
 @media (hover:hover){.tk:hover{transform:translateY(-3px);box-shadow:0 12px 30px -16px #7a5a3a66}}
@@ -233,13 +234,37 @@ details.more[open] summary::after{content:"收合"}
 .stamp{position:absolute;bottom:74px;right:14px;width:92px;height:92px;border-radius:50%;border:3px solid var(--coral);color:var(--coralT);display:grid;place-items:center;text-align:center;font-family:"Huninn",sans-serif;line-height:1.1;transform:rotate(-14deg) scale(1.6);opacity:0;pointer-events:none;transition:transform .35s cubic-bezier(.3,1.6,.5,1),opacity .2s;background:var(--card);z-index:1}
 .stamp span{font-size:20px}.stamp small{display:block;font-size:12px}
 .tk.on .stamp{opacity:.92;transform:rotate(-14deg) scale(1)}
+.scores{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;margin:12px 18px 0;font-size:13px;color:var(--mute)}
+.scores div{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.dots{display:inline-flex;gap:3px}.dots i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--coral)}.dots i.f{background:var(--coral)}
+.rb{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:8px;border-radius:16px;border:2px dashed var(--blue);background:transparent;color:var(--ink);font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+.rb[aria-expanded=true]{background:var(--soft);border-style:solid}
+.rbp{margin-top:8px;border-radius:16px;background:var(--soft);padding:10px 12px;font-size:14px}
+.rbp>p{margin:0 0 6px;color:var(--mute)}
+.rbp ul{list-style:none;margin:0;padding:0}
+.rbp li{padding:8px 0;border-top:1.5px dashed var(--line)}
+.rbp li b{display:block}.rbp li small{display:block;color:var(--mute)}
+.rbp .row{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.rbp .row button,.rbp .row a{flex:1;min-height:40px;min-width:120px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:700;text-decoration:none;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.topbtn{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;margin-top:14px;padding:14px 18px;border-radius:22px;border:2px solid var(--coral);background:var(--card);color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+.topbtn b{font-family:"Huninn",sans-serif;font-size:19px;display:flex;justify-content:space-between;width:100%;gap:10px}
+.topbtn b::after{content:"展開 ▾";font-family:inherit;font-size:14px;font-weight:400;color:var(--mute);white-space:nowrap}
+.topbtn[aria-expanded=true] b::after{content:"收合 ▴"}
+.topbtn small{color:var(--mute);font-size:14px}
+.legend{margin-top:14px;border:2px dashed var(--line);border-radius:20px;padding:12px 16px;background:var(--card)}
+.legend h3{margin:0 0 6px;font-size:16px}
+.legend dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px 18px;margin:0}
+.legend dt{font-weight:700}.legend dd{margin:0;font-size:13px;color:var(--mute)}
+.grid[hidden],.rbp[hidden]{display:none}
 .empty{padding:26px;border:2px dashed var(--line);border-radius:22px;color:var(--mute);text-align:center}
 </style>
 <main>
 <section class="sec"><div class="wrap">
   <h2 class="hand" id="topT"></h2>
   <p class="small">依照年齡、車程、天氣和停車難易度綜合評分。遇到下雨，會自動換成附近的室內備案。</p>
-  <div class="grid" id="top"></div>
+  <button type="button" class="topbtn" id="topBtn" aria-expanded="false" aria-controls="top"><b id="topBtnT">看推薦行程</b><small id="topBtnS"></small></button>
+  <div class="grid" id="top" hidden></div>
+  <div class="legend" id="legend"></div>
 </div></section>
 <section class="sec"><div class="wrap">
   <h2 class="hand" id="allT"></h2>
@@ -332,11 +357,12 @@ const hav=(a,b)=>{const r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r,x=Math.s
 const dayOf=()=>{const [y,m,d]=S.date.split('-').map(Number);return new Date(y,m-1,d)};
 const wkend=()=>[0,6].includes(dayOf().getDay());
 const WD='日一二三四五六';
-function mins(r){const o=ORI[S.cty][S.dst],road=hav(o,r.at)*1.25+1;
+function mins(r){return drv(ORI[S.cty][S.dst],S.cty,r)}
+function drv(o,oc,r){const road=hav(o,r.at)*1.25+1;
  let h=Math.min(road,8)/30+Math.min(Math.max(road-8,0),42)/70+Math.max(road-50,0)/95,t=6+h*60;
- const zo=ZONE[S.cty],zd=ZONE[r.c],eo=zo==='e',ed=zd==='e';
+ const zo=ZONE[oc],zd=ZONE[r.c],eo=zo==='e',ed=zd==='e';
  if(eo!==ed){const other=eo?zd:zo,elat=eo?o[0]:r.at[0];t+=other==='c'?150:other==='s'?30+Math.max(0,(elat-23)*80):40}
- if((S.cty==='宜蘭縣')!==(r.c==='宜蘭縣')&&!eo&&!ed&&['n','ne'].includes(zo)&&['n','ne'].includes(zd)&&wkend())t+=25;
+ if((oc==='宜蘭縣')!==(r.c==='宜蘭縣')&&!eo&&!ed&&['n','ne'].includes(zo)&&['n','ne'].includes(zd)&&wkend())t+=25;
  if(r.mtn)t+=50;if(wkend())t*=1.1;return Math.round(t/5)*5}
 const fmt=m=>m<60?`${m} 分`:`${Math.floor(m/60)} 小時${m%60?` ${m%60} 分`:''}`;
 let W=null; // null：讀取中；'fail'：讀取失敗；物件：預報資料
@@ -406,11 +432,17 @@ function card(x,open){const r=x.r,nap=small(),on=S.pick===r.id,p=r.park[0],dd=da
  <div class="th"><div class="tags"><span class="d">${DUR[r.d][0]}</span><span>${esc(r.c)}</span><span>${r.age[0]}–${r.age[1]} 歲</span><span>${['室內','多半室內','室內戶外都有','戶外'][r.out]}</span></div>
  <h3 class="hand">${esc(r.name)}</h3><p>${esc(r.line)}</p></div>
  <div class="stats"><div>${r.d==='t'?'第一天車程':'車程'}<b>${IC.car}約 ${fmt(x.m)}</b></div><div>停車<b class="g${p}">${IC.p}${PK[p]}</b></div><div>天氣<b>${IC[x.c]}${WXN[x.c]}</b></div></div>
+ ${scoreRow(r)}
  ${x.why.length?`<div class="why">${x.why.map(w=>`<span class="${w[1]?'bad':''}">${esc(w[0])}</span>`).join('')}</div>`:''}
  <details class="more"${open?' open':''}><summary>${x.sc.arr?`行程表・約 ${x.sc.arr} 抵達`:'行程表'}</summary><ol class="tl">${x.sc.tl.map(t=>{if(t[0]===D)return `<li class="day">${esc(t[1])}</li>`;const s=step(t,nap);return `<li${s[3]?' class="nap"':''}><time>${s[0]}</time><div><b>${esc(s[1])}</b>${s[2]?`<small>${esc(s[2])}</small>`:''}</div></li>`}).join('')}</ol></details>
  <div class="box${p===2?' hard':''}"><p><b>停車：</b>${esc(r.park[1])}</p><p><b>${p===2?'建議改搭：':'大眾運輸：'}</b>${esc(r.go)}</p>${r.stay?`<p><b>住宿：</b>${esc(r.stay)}</p>`:''}</div>
  <div class="tips"><ul>${x.c==='雨'&&!x.from?`<li><b>下雨的話：</b>${esc(r.rain)}${r.alt?`（備案：${esc(byId[r.alt].name)}）`:''}</li>`:''}${r.tips.map(t=>`<li>${esc(t)}</li>`).join('')}<li>${esc(r.cost)}</li></ul></div>
- <div class="act"><button class="go" type="button" data-id="${r.id}">${on?'已經決定是這裡了':'就去這裡！'}</button><a class="nav" href="${navUrl(r)}" target="_blank" rel="noopener">${IC_NAV}${r.d==='t'?'用 Google 地圖導航到第一站':'用 Google 地圖導航'}<small>看即時路況</small></a></div></article>`}
+ <div class="act"><button class="go" type="button" data-id="${r.id}">${on?'已經決定是這裡了':'就去這裡！'}</button><a class="nav" href="${navUrl(r)}" target="_blank" rel="noopener">${IC_NAV}${r.d==='t'?'用 Google 地圖導航到第一站':'用 Google 地圖導航'}<small>看即時路況</small></a>${r.out>=2?`<button type="button" class="rb" data-rb="${r.id}" aria-expanded="false">☂ 下雨的話？找附近的室內備案</button><div class="rbp" hidden></div>`:''}</div></article>`}
+function scoreRow(r){const v=SC[r.id];if(!v)return '';return `<div class="scores">${SCN.map((n,i)=>`<div title="${n[0]}：${n[2]}～${n[3]}" aria-label="${n[0]} ${v[i]} 分，滿分 5 分"><span>${n[0]}</span><span class="dots" aria-hidden="true">${[1,2,3,4,5].map(k=>`<i${k<=v[i]?' class="f"':''}></i>`).join('')}</span></div>`).join('')}</div>`}
+function rainAlts(r){const c=R.filter(a=>a.id!==r.id&&a.out<=1&&fits(a)&&!closed(a)).map(a=>({a,k:drv(r.at,r.c,a)})).filter(o=>o.k<=90).sort((p,q)=>(p.a.d!==r.d)-(q.a.d!==r.d)||p.k-q.k);
+ const same=c.filter(o=>o.a.d===r.d&&o.k<=60),rest=c.filter(o=>!same.includes(o)).sort((p,q)=>p.k-q.k);return [...same,...rest].slice(0,3)}
+function rainPanel(r){const L=rainAlts(r);if(!L.length)return '<p>附近 1 個半小時車程內找不到適合的室內行程，建議改天再去，或在上面改選「室內」。</p>';
+ return `<p>依照離「${esc(r.name)}」的距離，找出開車最近的室內行程：</p><ul>${L.map(o=>`<li><b>${esc(o.a.name)}</b><small>${DUR[o.a.d][0]}・${['室內','多半室內'][o.a.out]}・從原本的景點開車約 ${fmt(o.k)}・從家裡約 ${fmt(mins(o.a))}</small><small>${esc(o.a.line)}</small><div class="row"><button type="button" data-id="${o.a.id}">${S.pick===o.a.id?'已經決定是這裡了':'就改去這裡'}</button><a href="${navUrl(o.a)}" target="_blank" rel="noopener">導航</a></div></li>`).join('')}</ul>`}
 function ckItems(list){const cs=new Set(list.map(x=>x.c)),L=[['薄外套','早晚溫差大，回程車上容易著涼']];
  if(cs.has('晴')||cs.has('熱'))L.push(['帽子、防曬乳、水壺','正中午的太陽很曬']);
  if(cs.has('雨'))L.push(['雨衣和推車雨罩','小孩撐傘不好走，穿雨衣比較方便']);
@@ -427,6 +459,7 @@ function heroFx(){const h=$('#hero'),c=S.wx!=='auto'?S.wx:wxOf({c:S.cty,town:S.d
  h.classList.toggle('xmas',md>=1220&&md<=1225);h.classList.toggle('kids',md>=401&&md<=404);
  $('#stkBaby').classList.toggle('on',S.ages.includes(0));$('#stkBag').classList.toggle('on',!S.ages.includes(0)&&S.ages.includes(3));
  if(c==='雨'&&lastHw&&lastHw!=='雨')setTimeout(()=>say($('#frog'),'呱，下雨也有好地方去'),400);lastHw=c}
+let topOpen=false;
 function draw(){
  $('#ages').innerHTML=AG.map((a,i)=>`<button type="button" class="chip" aria-pressed="${S.ages.includes(i)}" data-a="${i}">${a[0]}<small>${a[1]}</small></button>`).join('');
  $('#durs').innerHTML=Object.entries(DN).map(([k,v])=>`<button type="button" class="chip" aria-pressed="${S.dur===k}" data-u="${k}">${v[0]}<small>${v[1]}</small></button>`).join('');
@@ -453,6 +486,10 @@ function draw(){
  $('#regs').innerHTML=cs.sort((a,b)=>cm[a]-cm[b]).map(c=>{const w=wxOf({c,town:c===S.cty?S.dst:nearTown(c,R.find(r=>r.c===c).at)});return `<button type="button" class="sign${cm[c]>mx?' far':''}" aria-pressed="${S.reg===c}" data-r="${c}"><b>${c}</b><span class="t">約 ${fmt(cm[c])}</span><span class="w">${S.wx==='auto'?esc(w.txt):'手動：'+esc(S.wx)}</span></button>`}).join('');
  const seen=new Set(),top=[];near.slice().sort((a,b)=>eff(b).s-eff(a).s).forEach(x=>{const e=eff(x);if(!seen.has(e.r.id)&&top.length<3){seen.add(e.r.id);top.push(e)}});
  $('#topT').textContent=top.length?`最推薦的 ${top.length} 個${DN[S.dur][0]}行程`:'最推薦的行程';
+ $('#topBtnT').textContent=top.length?`看最推薦的 ${top.length} 個${DN[S.dur][0]}行程`:'看推薦行程';
+ $('#topBtnS').textContent=top.length?top.map(x=>x.r.name).join('、'):'這個條件下暫時找不到行程';
+ $('#topBtn').setAttribute('aria-expanded',topOpen);$('#top').hidden=!topOpen;
+ $('#legend').innerHTML=`<h3>每個行程下方的分數怎麼看（1～5）</h3><dl>${SCN.map(n=>`<div><dt>${n[0]}</dt><dd>${n[1]}。${n[2]}，${n[3]}。</dd></div>`).join('')}</dl>`;
  $('#top').innerHTML=top.length?top.map(x=>card(x,true)).join(''):'<p class="empty">這個條件下暫時找不到行程。試著把車程放寬一點、改成「都可以」，或換個出遊時長看看。</p>';
  const L=(S.reg?ok.filter(x=>x.r.c===S.reg):near).filter(x=>!seen.has(x.r.id)&&!top.some(t=>t.from&&t.from.id===x.r.id)).slice().sort((a,b)=>a.m-b.m);
  $('#allT').textContent=S.reg?`${S.reg}的${DN[S.dur][0]}行程`:`其他${DN[S.dur][0]}行程，由近到遠`;
@@ -492,8 +529,10 @@ $('#dep').addEventListener('change',e=>{S.dep=e.target.value;if(S.dep&&tm(S.dep)
 $('#io').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;S.io=b.dataset.i;draw()});
 $('#wx').addEventListener('change',e=>{S.wx=e.target.value;draw()});
 $('#max').addEventListener('change',e=>{S.max=e.target.value;draw()});
-$('#regs').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;S.reg=S.reg===b.dataset.r?null:b.dataset.r;draw()});
+$('#regs').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;S.reg=S.reg===b.dataset.r?null:b.dataset.r;draw();if(S.reg)$('#allT').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})});
 document.querySelector('main').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;const was=S.pick;S.pick=S.pick===b.dataset.id?null:b.dataset.id;draw();if(S.pick&&S.pick!==was)toast('蓋章！就決定去這裡了')});
+$('#topBtn').addEventListener('click',()=>{topOpen=!topOpen;$('#topBtn').setAttribute('aria-expanded',topOpen);$('#top').hidden=!topOpen});
+document.querySelector('main').addEventListener('click',e=>{const b=e.target.closest('[data-rb]');if(!b)return;const p=b.nextElementSibling,open=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',open);if(open)p.innerHTML=rainPanel(byId[b.dataset.rb]);p.hidden=!open});
 $('#clr').addEventListener('click',()=>{S.pick=null;draw()});
 $('#ck').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;const key=S.date+S.dur,a=new Set(S.ck[key]||[]);e.target.checked?a.add(k):a.delete(k);S.ck[key]=[...a];save();
  if(prog(document.querySelectorAll('#ck input').length)){confetti();toast('全部帶齊了，出發囉！');carEl.classList.remove('hop');void carEl.getBBox();carEl.classList.add('hop')}});
